@@ -21,9 +21,6 @@ umask 077
 
 # ---- PATH ----
 export PATH="$HOME/.local/bin:$PATH"
-export PATH="$HOME/.antigravity/antigravity/bin:$PATH"               # Antigravity
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"  # Docker
-export PATH="$HOME/.antigravity-ide/antigravity-ide/bin:$PATH"       # Antigravity IDE
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"                      # psql & co (keg-only libpq)
 
 # ============================================================
@@ -119,19 +116,16 @@ if has bat; then
   alias less='bat'
 fi
 
-# Editor: Neovim when installed, Zed otherwise
+# Editor: Neovim when installed
 if has nvim; then
   export EDITOR='nvim'
   alias v='nvim'
-elif has zed; then
-  export EDITOR='zed --wait'
 fi
 
 # handy shortcuts
 has lazygit && alias lg='lazygit'
 alias reload='source ~/.zshrc && echo "zsh reloaded ✔"'
 alias zshrc='${=EDITOR:-vi} ~/.zshrc'
-alias ghosttyrc='${=EDITOR:-vi} "$HOME/Library/Application Support/com.mitchellh.ghostty/config"'
 
 # quick git
 alias gs='git status -sb'

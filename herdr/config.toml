@@ -6,7 +6,7 @@
 onboarding = false
 
 [theme]
-# Monokai Pro Ristretto, the same palette Ghostty runs (dotfiles/ghostty/config).
+# Monokai Pro Ristretto.
 # Herdr has no built-in Ristretto, so "vesper" is only a warm dark fallback and
 # every color token below is overridden explicitly.
 name = "vesper"
@@ -16,7 +16,7 @@ name = "vesper"
 # and its six accents: coral #f38d70, gold #f9cc6c, green #adda78,
 # cyan #85dacc, red #fd6883. Ristretto's periwinkle is deliberately unused.
 [theme.custom]
-# "reset" makes panes fall back to Ghostty's own background, so the window
+# "reset" makes panes fall back to the terminal's own background, so the window
 # transparency and blur survive instead of being painted over.
 panel_bg = "reset"
 sidebar_bg = "#2c2525"
@@ -61,7 +61,7 @@ channel = "stable"
 mouse_capture = true
 
 # Fine scrolling in panes: 1 line per scroll tick (web-page feel, paired
-# with CLAUDE_CODE_SCROLL_SPEED=1 in zshrc and Ghostty's multiplier).
+# with CLAUDE_CODE_SCROLL_SPEED=1 in zshrc).
 # Bump to 2 if shell scrollback feels slow.
 mouse_scroll_lines = 1
 

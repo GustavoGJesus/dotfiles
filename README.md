@@ -2,7 +2,7 @@
 
 A beautiful, comfortable and blazing-fast terminal workspace for macOS — **Tokyo Night everywhere**.
 
-![Herdr running Claude Code side by side with a shell — Ghostty, Tokyo Night](assets/terminal.png)
+![Herdr running Claude Code side by side with a shell, Tokyo Night](assets/terminal.png)
 
 ## What's inside
 
@@ -12,7 +12,6 @@ A beautiful, comfortable and blazing-fast terminal workspace for macOS — **Tok
 | `git/` | `.gitconfig` | `~/.gitconfig` (commit signing stays in the unversioned `~/.gitconfig.local`) |
 | `git/` | `ignore` | `~/.config/git/ignore` |
 | `starship/` | `starship.toml` | `~/.config/starship.toml` |
-| `ghostty/` | `config` | `~/Library/Application Support/com.mitchellh.ghostty/config` |
 | `lazygit/` | `config.yml` | `~/Library/Application Support/lazygit/config.yml` |
 | `herdr/` | `config.toml` | `~/.config/herdr/config.toml` |
 | `herdr/` | `plugins/worktree-setup.toml` | `~/.config/herdr/plugins/config/tdi.worktree-setup/config.toml` |
@@ -28,8 +27,7 @@ A beautiful, comfortable and blazing-fast terminal workspace for macOS — **Tok
 
 ## The stack
 
-- **Terminal:** [Ghostty](https://ghostty.org) — Tokyo Night theme, FiraCode Nerd Font, frosted-glass background, global quick terminal on <kbd>⌘</kbd><kbd>`</kbd>
-- **Workspace manager:** [Herdr](https://herdr.dev) — panes and workspaces built for AI coding agents, with lazygit popup, diff-review sidebar and Linear worktree shortcuts
+- **Terminal and workspace manager:** [Herdr](https://herdr.dev), the desktop app, with FiraCode Nerd Font: panes and workspaces built for AI coding agents, with lazygit popup, diff-review sidebar and Linear worktree shortcuts
 - **Shell:** zsh + [Starship](https://starship.rs) one-line prompt + autosuggestions + syntax highlighting. The ghost suggestion comes from history, then from tab completion, so `claude --dang` is completed to `claude --dangerously-skip-permissions` (press <kbd>→</kbd>)
 - **Modern CLI:** eza · bat · fzf · zoxide · fd · ripgrep · git-delta · lazygit · neovim
 - **Node toolchain:** fnm (auto-switches versions on `cd`) · ni (picks npm/pnpm/yarn from the lockfile) · direnv (per-project env vars)
@@ -144,7 +142,16 @@ projects are captured.
 deleted. A LaunchAgent watches the folder and runs `vault sweep`. Encrypting
 only needs public keys, so it runs unattended. Opening is always manual,
 because the private key lives in the Secure Enclave and asks for the login
-password on every use:
+password on every use.
+
+Before encrypting, the vault removes metadata. PDFs, JPEGs and PNGs go
+through `vault/limpar.py`, which strips EXIF, XMP, document info and PDF
+digital signatures and only lets a file through after ExifTool confirms
+nothing is left. Other formats (docx, zip, video) are stored as they came and
+named in `~/Library/Logs/vault.log`. Extended attributes such as the download
+URL, file dates and owner names never go into the archive, and `.DS_Store`
+files are dropped. If the cleaner cannot run, nothing is encrypted and the
+original stays in the folder. `vault close` cleans again whatever was edited.
 
 ```bash
 vault open contract.pdf.age   # decrypts into ~/Cofre/Aberto

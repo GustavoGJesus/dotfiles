@@ -2,8 +2,13 @@
 # ============================================================
 #  vault — a drop folder that encrypts whatever lands in it
 #
-#  Anything moved into ~/Cofre is encrypted with age to every recipient in
-#  ~/.config/age/recipientes.txt and the original is deleted. Encrypting only
+#  Anything moved into ~/Cofre is stripped of metadata, encrypted with age to
+#  every recipient in ~/.config/age/recipientes.txt, and the original is
+#  deleted. PDFs, JPEGs and PNGs are cleaned and verified by limpar.py (which
+#  also drops PDF digital signatures); other formats are stored as they came
+#  and named in the log. Extended attributes, dates and owner names never go
+#  in. If the cleaner cannot run, nothing is encrypted and the original stays.
+#  Encrypting only
 #  needs public keys, so it runs unattended (a LaunchAgent watches the
 #  folder). Opening needs the private key held in the Secure Enclave, which
 #  asks for the login password every time, so it is always done by hand.
@@ -27,6 +32,10 @@ RECIPIENTS="$KEYS/recipientes.txt"
 IDENTITY="$KEYS/se-identity.txt"
 LOG="$HOME/Library/Logs/vault.log"
 LOCK="$VAULT/.vault-lock"
+CLEANER="${VAULT_CLEANER:-$HOME/.local/share/vault/limpar.py}"
+WORK="$VAULT/.vault-work.$$"
+PREPARED=""
+KEPT_RAW=0
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG"; }
 die() { echo "vault: $*" >&2; exit 1; }
@@ -62,7 +71,10 @@ encrypt_to() {
   local src="$1" dest="$2" tmp="$VAULT/.vault-tmp.$$" want got
   rm -f "$tmp"
   if [ -d "$src" ]; then
-    tar -czf - -C "$(dirname "$src")" "$(basename "$src")" | age -R "$RECIPIENTS" -o "$tmp"
+    # No extended attributes, ACLs, owner names or archive timestamp.
+    tar --no-xattrs --no-mac-metadata --no-acls --uid 0 --gid 0 --uname '' --gname '' \
+      --options 'gzip:!timestamp' -czf - -C "$(dirname "$src")" "$(basename "$src")" |
+      age -R "$RECIPIENTS" -o "$tmp"
   else
     age -R "$RECIPIENTS" -o "$tmp" -- "$src"
   fi
@@ -75,12 +87,69 @@ encrypt_to() {
   mv -f "$tmp" "$dest"
 }
 
+# A work folder holds plaintext, so one left behind by a dead run is removed.
+# A live one (a `close` running next to a sweep) is left alone.
+drop_stale_work() {
+  local dir pid
+  for dir in "$VAULT"/.vault-work.*; do
+    [ -d "$dir" ] || continue
+    pid="${dir##*.}"
+    kill -0 "$pid" 2>/dev/null || rm -rf "$dir"
+  done
+}
+
+# Builds a metadata-free copy of SRC (file or directory) under $WORK and sets
+# PREPARED to it. limpar.py only lets a PDF, JPEG or PNG through after
+# verifying it; whatever it leaves out is copied as it came and counted in
+# KEPT_RAW, because the vault must never lose a file. Finder's .DS_Store and
+# ._ files are metadata themselves and are dropped. Returns 1, having
+# prepared nothing, when the cleaner cannot run.
+prepare() {
+  local src="$1" name in out rc rel
+  name="$(basename "$src")"
+  PREPARED=""; KEPT_RAW=0
+  [ -r "$CLEANER" ] || { log "cleaner missing at $CLEANER"; return 1; }
+  rm -rf "$WORK"
+  mkdir -p "$WORK/out"
+  if [ -d "$src" ]; then
+    in="$src"; out="$WORK/out/$name"
+  else
+    in="$WORK/in"; out="$WORK/out"
+    mkdir "$in"
+    cp -X "$src" "$in/$name"
+  fi
+  # --offline: a background job must not reach the network. The packages are
+  # cached by install.sh; rc 1 only means some file was left out.
+  rc=0
+  uv run --offline --no-project --script "$CLEANER" "$in" "$out" >"$WORK/cleaner.log" 2>&1 || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    log "cleaner failed (exit $rc) on $name: $(tail -n 1 "$WORK/cleaner.log" 2>/dev/null)"
+    rm -rf "$WORK"
+    return 1
+  fi
+  while IFS= read -r -d '' rel; do
+    mkdir -p "$out/$rel"
+  done < <(cd "$in" && find . -type d -print0)
+  while IFS= read -r -d '' rel; do
+    case "$(basename "$rel")" in .DS_Store | ._*) continue ;; esac
+    [ -e "$out/$rel" ] || [ -L "$out/$rel" ] && continue
+    cp -PX "$in/$rel" "$out/$rel"
+    KEPT_RAW=$((KEPT_RAW + 1))
+    log "stored without cleaning (format not supported or not verifiable): $name/${rel#./}"
+  done < <(cd "$in" && find . \( -type f -o -type l \) -print0)
+  xattr -cr "$out" 2>/dev/null || true
+  find "$out" -exec touch -h -t 200001010000 {} +
+  PREPARED="$WORK/out/$name"
+  [ -e "$PREPARED" ] || [ -L "$PREPARED" ]
+}
+
 sweep() {
   need_recipients
   mkdir -p "$VAULT"
   # One sweep at a time: launchd fires again for the changes a sweep makes.
   mkdir "$LOCK" 2>/dev/null || exit 0
-  trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+  trap 'rm -rf "$WORK"; rmdir "$LOCK" 2>/dev/null || true' EXIT
+  drop_stale_work
 
   local src name dest
   for src in "$VAULT"/*; do
@@ -99,14 +168,19 @@ sweep() {
     if [ -e "$dest" ]; then
       dest="${dest%.age}.$(date +%Y%m%d-%H%M%S).age"
     fi
-    if encrypt_to "$src" "$dest"; then
+    if prepare "$src" && encrypt_to "$PREPARED" "$dest"; then
       rm -rf -- "$src"
-      log "encrypted: $name -> $(basename "$dest")"
-      notify "Cofre" "Cifrado: $name"
+      log "cleaned and encrypted: $name -> $(basename "$dest") ($KEPT_RAW stored without cleaning)"
+      if [ "$KEPT_RAW" -gt 0 ]; then
+        notify "Cofre" "Cifrado: $name. $KEPT_RAW arquivo(s) sem limpeza de metadados, veja o log."
+      else
+        notify "Cofre" "Limpo e cifrado: $name"
+      fi
     else
       log "FAILED, original kept: $name"
-      notify "Cofre" "Falha ao cifrar $name. O original foi mantido."
+      notify "Cofre" "Falha ao limpar ou cifrar $name. O original foi mantido."
     fi
+    rm -rf "$WORK"
   done
 }
 
@@ -157,11 +231,13 @@ close_all() {
       changed=""; [ "$item" -nt "$enc" ] && changed=1
     fi
     if [ -n "$changed" ]; then
-      if encrypt_to "$item" "$enc"; then
-        echo "alterado, cifrado de novo: $name"
-        log "re-encrypted: $name"
+      if prepare "$item" && encrypt_to "$PREPARED" "$enc"; then
+        rm -rf "$WORK"
+        echo "alterado, limpo e cifrado de novo: $name ($KEPT_RAW sem limpeza)"
+        log "cleaned and re-encrypted: $name ($KEPT_RAW stored without cleaning)"
       else
-        echo "FALHA ao cifrar $name: a copia aberta foi mantida em $OPEN" >&2
+        rm -rf "$WORK"
+        echo "FALHA ao limpar ou cifrar $name: a copia aberta foi mantida em $OPEN" >&2
         log "FAILED re-encrypt, plaintext kept: $name"
         continue
       fi

@@ -69,6 +69,11 @@ if command -v npm >/dev/null 2>&1 && [ "$(npm config get ignore-scripts)" != "tr
 fi
 if [ "$(uname)" = Darwin ]; then
   defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
+  # Fast key repeat, and holding a key repeats it instead of opening the
+  # accent menu. Takes effect at the next login.
+  defaults write NSGlobalDomain KeyRepeat -int 2
+  defaults write NSGlobalDomain InitialKeyRepeat -int 15
+  defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
 fi
 
 # Many files point at ~/dotfiles (the CLAUDE.md import, the Brewfile hint,
@@ -101,7 +106,6 @@ zsh/.zprofile|$HOME/.zprofile
 git/.gitconfig|$HOME/.gitconfig
 git/ignore|$HOME/.config/git/ignore
 starship/starship.toml|$HOME/.config/starship.toml
-ghostty/config|$HOME/Library/Application Support/com.mitchellh.ghostty/config
 lazygit/config.yml|$HOME/Library/Application Support/lazygit/config.yml
 herdr/config.toml|$HOME/.config/herdr/config.toml
 herdr/plugins/worktree-setup.toml|$HOME/.config/herdr/plugins/config/tdi.worktree-setup/config.toml
@@ -321,6 +325,14 @@ fi
 # they are created by hand and never stored here (README, "Encrypted vault").
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$DOTFILES/vault/vault" "$HOME/.local/bin/vault"
+# The metadata cleaner the vault runs before encrypting. Its Python packages
+# are fetched here once, because the vault itself runs uv with --offline.
+mkdir -p "$HOME/.local/share/vault"
+install -m 644 "$DOTFILES/vault/limpar.py" "$HOME/.local/share/vault/limpar.py"
+if command -v uv >/dev/null 2>&1; then
+  uv run --no-project --script "$HOME/.local/share/vault/limpar.py" --help >/dev/null 2>&1 ||
+    echo "  ! vault     could not cache the cleaner's packages: nothing will be encrypted until it runs"
+fi
 if [ -r "$HOME/.config/age/recipientes.txt" ]; then
   VAULT_PLIST="$HOME/Library/LaunchAgents/dev.dotfiles.vault.plist"
   mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs" "$HOME/Cofre"

@@ -18,6 +18,8 @@ brew "fd"
 brew "ripgrep"
 brew "git-delta"
 brew "gitleaks"   # secret scan before every commit (git/.gitconfig hook)
+brew "uv"         # runs vault/limpar.py, the metadata cleaner
+brew "exiftool"   # verifies that limpar.py left no metadata behind
 
 # Git & workflow
 brew "gh"
@@ -35,5 +37,4 @@ brew "neovim"
 brew "herdr"      # terminal workspace manager for AI coding agents
 
 # Apps & fonts
-cask "ghostty"
 cask "font-fira-code-nerd-font"

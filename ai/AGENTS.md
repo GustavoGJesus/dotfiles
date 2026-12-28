@@ -49,6 +49,11 @@ same repository. Assume another agent may be editing nearby: read `git status`
 before committing, stage only the files you changed, and never reset, stash
 or check out over changes you did not make.
 
+Every SSH operation against GitHub (fetch, pull, push, ls-remote) makes
+Secretive ask Gustavo to authenticate. Only trigger it when the work is about
+merging or bringing something into `main`. Work locally on branches the rest
+of the time, and never schedule background jobs that use the key.
+
 Project skills live in `.agents/skills/` (the open format both agents read);
 `.claude/skills/` holds links to them for Claude Code. Personal skills live in
 `~/dotfiles/ai/skills/` and are linked into `~/.agents/skills` and

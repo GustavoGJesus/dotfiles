@@ -20,7 +20,7 @@ Add a new linked file to the `PAIRS` list in `install.sh` and to the table in
 | `ai/` | Everything shared by Claude Code and Codex: the global instructions (`AGENTS.md`), the session briefing hook, personal skills, Codex guardrails and the agent adapter generator |
 | `claude/` | Claude Code only: `CLAUDE.md` (imports `ai/AGENTS.md`), themes, status line |
 | `herdr/` | Herdr config, plugins list and the project launcher |
-| `zsh/`, `git/`, `starship/`, `ghostty/`, `lazygit/` | Shell and terminal |
+| `zsh/`, `git/`, `starship/`, `lazygit/` | Shell and terminal |
 | `ai-memory/` | LaunchAgent template for the ai-memory server |
 
 Anything that should hold for every agent goes in `ai/`, never in `claude/`.

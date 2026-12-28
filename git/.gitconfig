@@ -5,6 +5,9 @@
 [core]
 	pager = delta
 	excludesFile = ~/.config/git/ignore
+	# status stops walking the whole tree: a per-repo daemon tracks changes
+	fsmonitor = true
+	untrackedCache = true
 [interactive]
 	diffFilter = delta --color-only
 [delta]
@@ -40,6 +43,8 @@
 	updateRefs = true
 [fetch]
 	prune = true
+	parallel = 0
+	writeCommitGraph = true
 [rerere]
 	enabled = true
 [branch]
